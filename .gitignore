@@ -1,0 +1,5 @@
+.venv/
+__pycache__/
+metacosas/__pycache__/
+metacosas/handlers/__pycache__/
+metacosas/ui/__pycache__/
