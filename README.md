@@ -13,8 +13,7 @@
   <a href="#instalación">Instalación</a> •
   <a href="#uso">Uso</a> •
   <a href="#tipos-de-archivo-soportados">Formatos soportados</a> •
-  <a href="#dependencias">Dependencias</a> •
-  <a href="#contribuir">Contribuir</a>
+  <a href="#dependencias">Dependencias</a>
 </p>
 
 ---
@@ -129,12 +128,3 @@ Este proyecto es software libre. Puedes usarlo, modificarlo y distribuirlo libre
 Desarrollado con ❤️ por [entreunosyceros](https://github.com/sapoclay)
 
 ---
-
-<p align="center">
-  <a href="https://github.com/sapoclay/metacosas">
-    <img src="https://img.shields.io/github/stars/sapoclay/metacosas?style=social" alt="GitHub stars">
-  </a>
-  <a href="https://github.com/sapoclay/metacosas/issues">
-    <img src="https://img.shields.io/github/issues/sapoclay/metacosas" alt="GitHub issues">
-  </a>
-</p>
