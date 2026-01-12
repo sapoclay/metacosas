@@ -52,7 +52,7 @@ class MetadataEditorApp:
         """Muestra la ventana Acerca de"""
         about_window = tk.Toplevel(self.root)
         about_window.title("Acerca de MetaCosas")
-        about_window.geometry("500x450")
+        about_window.geometry("500x550")
         about_window.resizable(False, False)
         about_window.transient(self.root)
         about_window.grab_set()
@@ -60,8 +60,8 @@ class MetadataEditorApp:
         # Centrar ventana
         about_window.update_idletasks()
         x = (about_window.winfo_screenwidth() // 2) - (500 // 2)
-        y = (about_window.winfo_screenheight() // 2) - (450 // 2)
-        about_window.geometry(f"500x450+{x}+{y}")
+        y = (about_window.winfo_screenheight() // 2) - (550 // 2)
+        about_window.geometry(f"500x550+{x}+{y}")
         
         # Frame principal
         main_frame = ttk.Frame(about_window, padding="20")

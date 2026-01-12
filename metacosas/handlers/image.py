@@ -57,7 +57,7 @@ class ImageHandler(BaseHandler):
                 }
             }
             
-            # EXIF data
+            # EXIF data (para JPEG, TIFF, WebP)
             exif_data = img.getexif()
             if exif_data:
                 metadata['exif'] = {}
@@ -69,6 +69,21 @@ class ImageHandler(BaseHandler):
                         except:
                             value = str(value)
                     metadata['exif'][str(tag)] = str(value)
+            
+            # Metadatos PNG (chunks de texto)
+            if img.format == 'PNG' and hasattr(img, 'info'):
+                png_text = {}
+                for key, value in img.info.items():
+                    if isinstance(value, str):
+                        png_text[key] = value
+                    elif isinstance(value, bytes):
+                        try:
+                            png_text[key] = value.decode('utf-8')
+                        except:
+                            pass
+                if png_text:
+                    metadata['exif'] = metadata.get('exif', {})
+                    metadata['exif'].update(png_text)
             
             img.close()
             return metadata

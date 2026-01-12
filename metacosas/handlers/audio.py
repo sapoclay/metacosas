@@ -8,9 +8,13 @@ from ..config import MUTAGEN_AVAILABLE
 
 if TYPE_CHECKING:
     from mutagen._file import File as MutagenFile
+    from mutagen.easyid3 import EasyID3
+    from mutagen.id3._util import ID3NoHeaderError
 
 if MUTAGEN_AVAILABLE:
     from mutagen import File as MutagenFile  # type: ignore[reportPrivateImportUsage]
+    from mutagen.easyid3 import EasyID3
+    from mutagen.id3._util import ID3NoHeaderError
 
 
 class AudioHandler(BaseHandler):
@@ -80,30 +84,52 @@ class AudioHandler(BaseHandler):
         if not MUTAGEN_AVAILABLE:
             raise RuntimeError("mutagen no está instalado")
         
-        audio = MutagenFile(ruta_archivo)
-        
-        if audio is None:
-            raise RuntimeError("No se pudo abrir el archivo de audio")
-        
-        # Mapeo de nombres comunes a tags
-        tag_mapping = {
-            'Title': 'TIT2',
-            'Artist': 'TPE1',
-            'Album': 'TALB',
-            'Date': 'TDRC',
-            'Genre': 'TCON',
-            'Comment': 'COMM::eng',
-        }
-        
-        for field_name, value in campos.items():
-            if value and hasattr(audio, 'tags'):
-                if audio.tags is None:
-                    audio.add_tags()
-                
-                if ruta_archivo.endswith('.mp3'):
-                    tag_name = tag_mapping.get(field_name, field_name.upper())
+        # Para MP3, usar EasyID3 que simplifica el manejo de tags
+        if ruta_archivo.lower().endswith('.mp3'):
+            try:
+                audio = EasyID3(ruta_archivo)
+            except ID3NoHeaderError:
+                # Crear tags ID3 si no existen
+                from mutagen.id3 import ID3
+                audio_file = MutagenFile(ruta_archivo)
+                if audio_file is not None:
+                    audio_file.add_tags()
+                    audio_file.save()
+                audio = EasyID3(ruta_archivo)
+            
+            # Mapeo de nombres de campo a nombres de EasyID3
+            easy_mapping = {
+                'Title': 'title',
+                'Artist': 'artist',
+                'Album': 'album',
+                'Date': 'date',
+                'Genre': 'genre',
+                'Comment': 'comment',
+            }
+            
+            for field_name, value in campos.items():
+                easy_tag = easy_mapping.get(field_name, field_name.lower())
+                if value:
+                    audio[easy_tag] = value
+                elif easy_tag in audio:
+                    del audio[easy_tag]
+            
+            audio.save()
+        else:
+            # Para otros formatos (FLAC, OGG, etc.)
+            audio = MutagenFile(ruta_archivo)
+            
+            if audio is None:
+                raise RuntimeError("No se pudo abrir el archivo de audio")
+            
+            if audio.tags is None:
+                audio.add_tags()
+            
+            for field_name, value in campos.items():
+                tag_name = field_name.lower()
+                if value:
                     audio.tags[tag_name] = value
-                else:
-                    audio.tags[field_name.lower()] = value
-        
-        audio.save()
+                elif tag_name in audio.tags:
+                    del audio.tags[tag_name]
+            
+            audio.save()
