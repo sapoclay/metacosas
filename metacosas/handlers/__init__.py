@@ -12,6 +12,7 @@ from .docx import DocxHandler
 from .xlsx import XlsxHandler
 from .pptx import PptxHandler
 from .text import TextHandler
+from .system import SystemHandler
 
 # Registro de handlers por tipo de archivo
 HANDLERS = {
@@ -33,3 +34,8 @@ def obtener_manejador(tipo_archivo: str):
     if handler_class:
         return handler_class()
     return None
+
+
+def obtener_manejador_sistema():
+    """Obtiene el handler de metadatos del sistema"""
+    return SystemHandler()

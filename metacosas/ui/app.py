@@ -11,7 +11,7 @@ from pathlib import Path
 from .. import __app_name__, __version__
 from ..config import obtener_tipo_archivo, obtener_dependencias_faltantes
 from ..utils import obtener_metadatos_sistema
-from ..handlers import obtener_manejador
+from ..handlers import obtener_manejador, obtener_manejador_sistema
 
 
 class MetadataEditorApp:
@@ -27,7 +27,9 @@ class MetadataEditorApp:
         self.metadata: dict = {}
         self.file_type: str | None = None
         self.handler = None
+        self.system_handler = obtener_manejador_sistema()
         self.metadata_entries: dict = {}
+        self.system_entries: dict = {}
         
         self._crear_menu()
         self._configurar_interfaz()
@@ -253,8 +255,13 @@ Licencia: Software libre."""
         if not self.current_file:
             return
         
-        # Metadatos del sistema
-        self.metadata = {'_system': obtener_metadatos_sistema(self.current_file)}
+        # Metadatos del sistema usando el handler
+        if self.system_handler:
+            system_meta = self.system_handler.cargar_metadatos(self.current_file)
+            self.metadata = {'_system': obtener_metadatos_sistema(self.current_file)}
+            self.metadata.update(system_meta)
+        else:
+            self.metadata = {'_system': obtener_metadatos_sistema(self.current_file)}
         
         # Metadatos específicos del tipo de archivo
         if self.handler:
@@ -308,6 +315,7 @@ Licencia: Software libre."""
         for widget in self.metadata_frame.winfo_children():
             widget.destroy()
         self.metadata_entries.clear()
+        self.system_entries.clear()
         
         row = 0
         
@@ -318,18 +326,18 @@ Licencia: Software libre."""
         row += 1
         
         editable_fields = []
+        system_fields = []
         info_message = None
+        
+        # Campos editables del sistema (siempre disponibles)
+        if self.system_handler:
+            system_fields = self.system_handler.obtener_campos_editables(self.metadata)
         
         if self.handler:
             if not self.handler.esta_disponible:
                 info_message = self.handler.mensaje_dependencia_faltante
             else:
                 editable_fields = self.handler.obtener_campos_editables(self.metadata)
-                
-                if not editable_fields and not self.handler.puede_guardar():
-                    info_message = "ℹ️ Este tipo de archivo no tiene metadatos editables."
-        else:
-            info_message = "ℹ️ Los metadatos del sistema son de solo lectura.\n\nTipos soportados para edición:\n• Imágenes (JPG, PNG, etc.)\n• PDFs\n• Documentos Office (DOCX, XLSX, PPTX)\n• Documentos ODF (ODT, ODS, ODP)\n• Audio (MP3, FLAC, etc.)\n• Video (MP4, MKV, etc.)"
         
         # Mostrar mensaje informativo si existe
         if info_message:
@@ -340,8 +348,14 @@ Licencia: Software libre."""
             info_label.grid(row=row, column=0, columnspan=2, pady=10, sticky='w')
             row += 1
         
-        # Mostrar campos editables
+        # Mostrar campos editables del tipo de archivo específico
         if editable_fields:
+            type_label = ttk.Label(self.metadata_frame, 
+                                   text=f"📄 Metadatos del archivo ({self.file_type.upper() if self.file_type else 'Archivo'})",
+                                   font=('Arial', 10, 'bold'))
+            type_label.grid(row=row, column=0, columnspan=2, pady=(5, 10), sticky='w')
+            row += 1
+            
             for field_name, current_value in editable_fields:
                 label = ttk.Label(self.metadata_frame, text=f"{field_name}:")
                 label.grid(row=row, column=0, sticky='w', pady=5, padx=(0, 10))
@@ -353,6 +367,50 @@ Licencia: Software libre."""
                 self.metadata_entries[field_name] = entry
                 row += 1
         
+        # Mostrar campos editables del sistema
+        if system_fields:
+            # Separador visual
+            ttk.Separator(self.metadata_frame, orient='horizontal').grid(
+                row=row, column=0, columnspan=2, sticky='ew', pady=15)
+            row += 1
+            
+            system_label = ttk.Label(self.metadata_frame, 
+                                     text="🖥️ Metadatos del Sistema",
+                                     font=('Arial', 10, 'bold'))
+            system_label.grid(row=row, column=0, columnspan=2, pady=(5, 10), sticky='w')
+            row += 1
+            
+            # Nota informativa sobre ctime
+            nota_label = ttk.Label(self.metadata_frame, 
+                                   text="ℹ️ Nota: 'Últ. cambio estado' (ctime) no es editable en Linux.\nSe actualiza automáticamente al modificar el archivo.",
+                                   foreground='#666', font=('Arial', 8),
+                                   wraplength=300, justify='left')
+            nota_label.grid(row=row, column=0, columnspan=2, pady=(0, 10), sticky='w')
+            row += 1
+            
+            for field_name, current_value in system_fields:
+                label = ttk.Label(self.metadata_frame, text=f"{field_name}:")
+                label.grid(row=row, column=0, sticky='w', pady=5, padx=(0, 10))
+                
+                entry = ttk.Entry(self.metadata_frame, width=40)
+                entry.insert(0, str(current_value) if current_value and current_value != 'N/A' else '')
+                entry.grid(row=row, column=1, sticky='ew', pady=5)
+                
+                # Añadir tooltip para permisos
+                if field_name == 'Permisos':
+                    hint = ttk.Label(self.metadata_frame, 
+                                    text="(ej: 644, 755, 664)",
+                                    foreground='#888', font=('Arial', 8))
+                    hint.grid(row=row, column=1, sticky='e', padx=(0, 5))
+                elif field_name in ('Modificación', 'Acceso'):
+                    hint = ttk.Label(self.metadata_frame, 
+                                    text="(YYYY-MM-DD HH:MM:SS)",
+                                    foreground='#888', font=('Arial', 8))
+                    hint.grid(row=row, column=1, sticky='e', padx=(0, 5))
+                
+                self.system_entries[field_name] = entry
+                row += 1
+        
         self.metadata_frame.columnconfigure(1, weight=1)
     
     def _guardar_metadatos(self):
@@ -361,26 +419,41 @@ Licencia: Software libre."""
             messagebox.showwarning("Advertencia", "No hay archivo cargado")
             return
         
-        if not self.metadata_entries:
+        if not self.metadata_entries and not self.system_entries:
             messagebox.showinfo("Información", "No hay metadatos editables para este archivo")
             return
         
-        if not self.handler or not self.handler.puede_guardar():
-            messagebox.showwarning("Advertencia", "No se puede guardar este tipo de archivo")
-            return
+        errores = []
+        exitos = []
         
         try:
-            # Recopilar valores de los campos
-            campos = {name: entry.get() for name, entry in self.metadata_entries.items()}
-            
-            # Guardar usando el handler
-            self.handler.guardar_metadatos(self.current_file, campos)
-            
-            messagebox.showinfo("Éxito", "Metadatos guardados correctamente")
-            self._recargar_archivo()
-            
+            # Guardar metadatos específicos del tipo de archivo
+            if self.metadata_entries and self.handler and self.handler.puede_guardar():
+                campos = {name: entry.get() for name, entry in self.metadata_entries.items()}
+                self.handler.guardar_metadatos(self.current_file, campos)
+                exitos.append("Metadatos del archivo")
         except Exception as e:
-            messagebox.showerror("Error", f"Error al guardar metadatos:\n{str(e)}")
+            errores.append(f"Metadatos del archivo: {str(e)}")
+        
+        try:
+            # Guardar metadatos del sistema
+            if self.system_entries and self.system_handler:
+                campos_sistema = {name: entry.get() for name, entry in self.system_entries.items()}
+                self.system_handler.guardar_metadatos(self.current_file, campos_sistema)
+                exitos.append("Metadatos del sistema")
+        except Exception as e:
+            errores.append(f"Metadatos del sistema: {str(e)}")
+        
+        # Mostrar resultados
+        if errores and exitos:
+            messagebox.showwarning("Parcialmente guardado", 
+                                   f"✅ Guardados:\n{'\n'.join(exitos)}\n\n❌ Errores:\n{'\n'.join(errores)}")
+        elif errores:
+            messagebox.showerror("Error", f"Error al guardar:\n{'\n'.join(errores)}")
+        else:
+            messagebox.showinfo("Éxito", "Metadatos guardados correctamente")
+        
+        self._recargar_archivo()
     
     def _recargar_archivo(self):
         """Recarga el archivo actual"""

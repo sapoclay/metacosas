@@ -20,7 +20,7 @@ def obtener_metadatos_sistema(ruta_archivo: str) -> dict:
     stat = os.stat(ruta_archivo)
     return {
         'Tamaño': f"{stat.st_size:,} bytes ({formatear_tamano(stat.st_size)})",
-        'Creación': datetime.fromtimestamp(stat.st_ctime).strftime('%Y-%m-%d %H:%M:%S'),
+        'Últ. cambio estado': datetime.fromtimestamp(stat.st_ctime).strftime('%Y-%m-%d %H:%M:%S'),
         'Modificación': datetime.fromtimestamp(stat.st_mtime).strftime('%Y-%m-%d %H:%M:%S'),
         'Acceso': datetime.fromtimestamp(stat.st_atime).strftime('%Y-%m-%d %H:%M:%S'),
         'Permisos': oct(stat.st_mode)[-3:],
