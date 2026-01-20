@@ -80,22 +80,36 @@ class PdfHandler(BaseHandler):
         for page in reader.pages:
             writer.add_page(page)
         
-        # Actualizar metadatos
+        # Obtener metadatos existentes para preservarlos
+        existing_meta = reader.metadata or {}
         metadata = {}
-        if 'Título' in campos:
-            metadata['/Title'] = campos['Título']
-        if 'Autor' in campos:
-            metadata['/Author'] = campos['Autor']
-        if 'Asunto' in campos:
-            metadata['/Subject'] = campos['Asunto']
-        if 'Palabras clave' in campos:
-            metadata['/Keywords'] = campos['Palabras clave']
-        if 'Creador' in campos:
-            metadata['/Creator'] = campos['Creador']
-        if 'Productor' in campos:
-            metadata['/Producer'] = campos['Productor']
+        
+        # Copiar metadatos existentes
+        for key in ['/Title', '/Author', '/Subject', '/Keywords', '/Creator', '/Producer', '/CreationDate', '/ModDate']:
+            if key in existing_meta and existing_meta[key]:
+                metadata[key] = existing_meta[key]
+        
+        # Actualizar solo los campos que tienen valor (no vacíos ni N/A)
+        campo_mapping = {
+            'Título': '/Title',
+            'Autor': '/Author',
+            'Asunto': '/Subject',
+            'Palabras clave': '/Keywords',
+            'Creador': '/Creator',
+            'Productor': '/Producer',
+        }
+        
+        for campo_nombre, pdf_key in campo_mapping.items():
+            if campo_nombre in campos:
+                valor = campos[campo_nombre]
+                if valor and valor != 'N/A':
+                    metadata[pdf_key] = valor
+                elif pdf_key in metadata and (not valor or valor == 'N/A'):
+                    # Si el valor está vacío, mantener el existente
+                    pass
+        
+        # Tratar la fecha de creación especialmente
         if 'Fecha de creación' in campos:
-            # Validar y formatear la fecha si es necesario
             fecha = campos['Fecha de creación']
             if fecha and fecha != 'N/A':
                 # Si la fecha no tiene el prefijo D:, añadirlo
